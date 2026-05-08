@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: DatAi-site contact form backend
+
+Globals:
+  Function:
+    Timeout: 10
+    Runtime: python3.12
+
+Resources:
+  ContactFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: datai-site-forms
+      Handler: lambda_function.handler
+      CodeUri: src/
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref FormsTable
+          TOPIC_ARN: !Ref FormsTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FormsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt FormsTopic.TopicName
+      Events:
+        PostForm:
+          Type: Api
+          Properties:
+            Path: /contact
+            Method: post
+        Options:
+          Type: Api
+          Properties:
+            Path: /contact
+            Method: options
+
+  FormsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: datai-site-forms
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  FormsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: datai-site-forms
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/contact"
